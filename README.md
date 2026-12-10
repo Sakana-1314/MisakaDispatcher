@@ -12,7 +12,7 @@ GitHub 的免费 Actions 分钟只对公开仓库不限量，私有仓库按分�
                               验签 + 路由 + 派发                    │
                                                                    ├─ 解析 key → 私有仓库（secret）
                                                                    ├─ checkout 私有仓库 @sha
-                                                                   ├─ 跑 .ci/tasks/<task>.sh
+                                                                   ├─ 跑 .github/tasks/<task>.sh
                                                                    └─ 状态/日志回写私有仓库
 ```
 
@@ -123,7 +123,7 @@ Worker 支持 Cloudflare Cron Trigger，用来接替原来 `schedule:` 触发的
 
 ## 在私有仓库里写任务
 
-约定：`<私有仓库>/.ci/tasks/<task>.sh`，退出码 0 即成功。
+约定：`<私有仓库>/.github/tasks/<task>.sh`，退出码 0 即成功。
 
 运行环境（环境变量）由执行器注入：
 
@@ -136,7 +136,7 @@ Worker 支持 Cloudflare Cron Trigger，用来接替原来 `schedule:` 触发的
 | `CI_RUN_URL` | 公开侧运行地址 |
 | `GH_TOKEN` | `SOURCE_PAT`，脚本里可以直接 `gh api` 回写 PR、状态、产物 |
 
-示例 `.ci/tasks/test.sh`：
+示例 `.github/tasks/test.sh`：
 
 ```bash
 #!/usr/bin/env bash
@@ -155,7 +155,7 @@ gh api "repos/$CI_REPO/statuses/$CI_SHA" \
 
 ## 接入一个新项目
 
-1. 私有仓库加 `.ci/tasks/*.sh`
+1. 私有仓库加 `.github/tasks/*.sh`
 2. 在 `ROUTES` 里按仓库数字 ID 加一条，起一个 key，声明各事件要跑的任务
 3. 在 `REPO_MAP` 里把 key 映射到 `owner/repo`
 4. 私有仓库设置 webhook：

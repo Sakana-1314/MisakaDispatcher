@@ -1,7 +1,7 @@
 name: dispatch
 
 # 通用执行器：由 MisakaDispatcher Worker 通过 repository_dispatch 触发。
-# 本仓库不含任何业务逻辑；任务实现在被调用的私有仓库 .ci/tasks/<task>.sh 里。
+# 本仓库不含任何业务逻辑；任务实现在被调用的私有仓库 .github/tasks/<task>.sh 里。
 #
 # 需要的仓库 Secrets：
 #   REPO_MAP   {"<key>":"owner/private-repo"} 或 {"<key>":{"repo":"owner/private-repo"}}
@@ -101,7 +101,7 @@ jobs:
           CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -uo pipefail
-          SCRIPT=".ci/tasks/${CI_TASK}.sh"
+          SCRIPT=".github/tasks/${CI_TASK}.sh"
           LOG=/tmp/task.log
 
           if [[ ! -f "$SCRIPT" ]]; then
