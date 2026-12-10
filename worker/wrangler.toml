@@ -21,9 +21,5 @@ crons = []
 
 # 自定义域名（需要 797966.xyz 这个 zone 在同一个 Cloudflare 账号下）
 [[routes]]
-pattern = "dispatcher.github.797966.xyz"
-custom_domain = true
-
-[[routes]]
 pattern = "dispatcher.797966.xyz"
 custom_domain = true

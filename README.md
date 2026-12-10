@@ -27,7 +27,6 @@ GitHub 的免费 Actions 分钟只对公开仓库不限量，私有仓库按分�
 | `worker/` | Cloudflare Worker：webhook 接收、HMAC 验签、路由、派发、手动 API、GitHub App 令牌 |
 | `worker/src/index.ts` 里的 `/` 与 `/setup` | 授权前端：控制台面板、App 一键创建与凭据展示 |
 | `.github/workflows/dispatch.yml` | 通用执行器：checkout 私有仓库并运行任务脚本 |
-| `.github/workflows/deploy.yml` | Worker 自动部署（push 到 main 触发） |
 
 ## 部署 Worker
 
@@ -59,18 +58,16 @@ echo '<routes json>'    | npx wrangler secret put ROUTES
 
 > 私钥支持两种格式：标准多行 PEM，或 PEM 的 base64 单行编码（推荐，`.dev.vars` / secret 都不会被换行破坏）。
 
-### 2. 自动部署
+### 2. 自动部署（Cloudflare 侧绑定仓库）
 
-`.github/workflows/deploy.yml`：push 到 `main` 且改动 `worker/**` 时自动 `wrangler deploy`。
+Worker 的部署由 **Cloudflare Workers Builds** 负责，不在 GitHub 里存任何 token：
 
-需要的仓库 Secrets：
+1. Cloudflare Dashboard → Workers & Pages → `github-dispatcher` → Settings → Builds → Connect
+2. 选择 `Sakana-1314/MisakaDispatcher`，分支 `main`
+3. Root directory 填 `worker`，Deploy command 用 `npx wrangler deploy`
+4. 之后每次 push 到 `main` 都会自动构建部署，部署记录在 Worker 的 Deployments 里
 
-| Secret | 说明 |
-| --- | --- |
-| `CLOUDFLARE_API_TOKEN` | 权限：Account → Workers Scripts:Edit、Zone → Workers Routes:Edit、Account Settings:Read |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID |
-
-未配置这两个 secret 时工作流会跳过并给 warning，不会变红。
+连接步骤会安装 Cloudflare 的 GitHub App 到你选的仓库。
 
 ### 3. 域名
 
