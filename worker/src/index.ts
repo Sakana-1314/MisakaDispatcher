@@ -191,6 +191,13 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
 
   if (event === "push") {
     if (data.deleted) return json({ ignored: "branch deleted" });
+    // 只处理默认分支（或路由里指定的分支），避免功能分支的 push 触发部署类任务
+    const branch = String(data.ref ?? "").replace(/^refs\/heads\//, "");
+    const defaultBranch = String(data?.repository?.default_branch ?? "");
+    const allowed = (events as any).push_branches ?? (defaultBranch ? [defaultBranch] : []);
+    if (allowed.length > 0 && !allowed.includes(branch)) {
+      return json({ ignored: `branch ${branch}` });
+    }
     sha = String(data.after ?? "");
     before = typeof data.before === "string" ? data.before : undefined;
     tasks = events.push ?? [];
