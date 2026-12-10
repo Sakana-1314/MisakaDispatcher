@@ -8,8 +8,8 @@ workers_dev = true
 [vars]
 TARGET_REPO = "Sakana-1314/MisakaDispatcher"
 PUBLIC_BASE_URL = "https://dispatcher.797966.xyz"
-GITHUB_APP_ID = ""
-GITHUB_APP_SLUG = ""
+GITHUB_APP_ID = "6150708"
+GITHUB_APP_SLUG = "misakadispatcher"
 
 [observability]
 enabled = true
