@@ -69,9 +69,21 @@ npx wrangler secret put ROUTES            # 路由表 JSON
 | `APP_ID` | Variable | GitHub App ID |
 | `APP_PRIVATE_KEY` | Secret | App 私钥（原始 PEM） |
 | `REPO_MAP` | Secret | `{"<key>":"owner/private-repo"}` |
-| `TASK_SECRETS` | Secret | `{"<key>":{"ENV_NAME":"value"}}`，按项目注入给任务脚本 |
 
-`TASK_SECRETS` 里的变量会以环境变量形式注入到该 key 对应的任务，并在日志里打码；未配置时任务照常运行，只是拿不到项目级变量。
+项目级变量放在**同名 environment** 里（Settings → Environments，如 `misaka` / `cicada` / `equipment`），执行器按 key 选 environment，任务步骤里以同名 secret 引用。每个项目单独维护、单独轮换，互不影响：
+
+| 变量名 | 用途 |
+| --- | --- |
+| `TENCENT_REGISTRY_USERNAME` / `TENCENT_REGISTRY_PASSWORD` | 镜像仓库登录 |
+| `MINIPROGRAM_PRIVATE_KEY` | 小程序上传密钥 |
+| `ZIP_PASSWORD` | 代码包加密口令 |
+| `APIFOX_TOKEN` | Apifox 同步令牌 |
+| `CX_TEACHER` / `CX_STUDENT` | 学习通测试账号 |
+| `PUBLISH` | 发布脚本内容 |
+| `BASE_URL` | 站点基地址 |
+| `SSH_HOST` / `SSH_PORT` / `SSH_USER` / `SSH_PRIVATE_KEY` | 部署目标机 |
+
+新增项目 = 建一个同名 environment + 在 `REPO_MAP`、`ROUTES` 里加一条；新增变量 = 在对应 environment 里加，再到工作流的 `env:` 列表里加一行。
 
 定时任务用 `[triggers] crons` 加 `CRON_ROUTES`（`[{"cron":"0 22 * * *","key":"demo","task":"cleanup"}]`），定时任务 checkout 默认分支。
 
