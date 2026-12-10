@@ -417,6 +417,7 @@ function setupPage(env: Env): string {
       contents: "write",
       statuses: "write",
       issues: "write",
+      pull_requests: "read",
     },
     default_events: ["push", "pull_request"],
     request_oauth_on_install: false,
