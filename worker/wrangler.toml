@@ -6,7 +6,7 @@ workers_dev = true
 
 # 公开执行仓库：私有仓库的事件最终派发到这里执行
 [vars]
-TARGET_REPO = "Sakana-1314/GitHub-Dispatcher"
+TARGET_REPO = "Sakana-1314/MisakaDispatcher"
 
 [observability]
 enabled = true

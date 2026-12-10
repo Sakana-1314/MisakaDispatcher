@@ -1,4 +1,4 @@
-# GitHub-Dispatcher
+# MisakaDispatcher
 
 私有仓库 → 公开仓库的通用任务派发器。**执行逻辑留在私有仓库，公开侧只放执行器。**
 
