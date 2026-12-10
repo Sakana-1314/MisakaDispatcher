@@ -1,0 +1,8 @@
+name: probe
+on:
+  workflow_dispatch:
+jobs:
+  call:
+    uses: Sakana-1314/MisakaStudy/.github/workflows/_probe.yml@tmp/reusable-probe
+    with:
+      who: dispatcher
