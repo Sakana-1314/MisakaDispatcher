@@ -62,6 +62,17 @@ npx wrangler secret put ROUTES            # 路由表 JSON
 
 部署由 **Cloudflare Workers Builds** 负责：Dashboard → Workers & Pages → 该 Worker → 设置 → 构建 → 连接 Git 存储库，仓库 `Sakana-1314/MisakaDispatcher`、分支 `main`、部署命令 `cd worker && npx wrangler deploy`。push 即自动部署，GitHub 侧不存任何 Cloudflare 凭据。
 
+公开仓库需要的 Secrets / Variables：
+
+| 名称 | 类型 | 内容 |
+| --- | --- | --- |
+| `APP_ID` | Variable | GitHub App ID |
+| `APP_PRIVATE_KEY` | Secret | App 私钥（原始 PEM） |
+| `REPO_MAP` | Secret | `{"<key>":"owner/private-repo"}` |
+| `TASK_SECRETS` | Secret | `{"<key>":{"ENV_NAME":"value"}}`，按项目注入给任务脚本 |
+
+`TASK_SECRETS` 里的变量会以环境变量形式注入到该 key 对应的任务，并在日志里打码；未配置时任务照常运行，只是拿不到项目级变量。
+
 定时任务用 `[triggers] crons` 加 `CRON_ROUTES`（`[{"cron":"0 22 * * *","key":"demo","task":"cleanup"}]`），定时任务 checkout 默认分支。
 
 ### 3. 私有仓库
