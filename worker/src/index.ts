@@ -286,8 +286,7 @@ function loadRoutes(env: Env): { map: Routes } | { error: string } {
 
 /* ------------------------------ utilities ------------------------------- */
 
-async function verifySignature(body: string, header: string, secret: string): Promise<boolean> {
-  if (!header.startsWith("sha256=")) return false;
+async function hmacHex(secret: string, body: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -296,11 +295,14 @@ async function verifySignature(body: string, header: string, secret: string): Pr
     ["sign"],
   );
   const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
-  const expected =
-    "sha256=" +
-    Array.from(new Uint8Array(mac))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
+  return Array.from(new Uint8Array(mac))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function verifySignature(body: string, header: string, secret: string): Promise<boolean> {
+  if (!header.startsWith("sha256=")) return false;
+  const expected = "sha256=" + (await hmacHex(secret, body));
   return timingSafeEqual(expected, header);
 }
 
