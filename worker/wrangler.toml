@@ -1,15 +1,12 @@
 name = "github-dispatcher"
 main = "src/index.ts"
 compatibility_date = "2026-12-10"
-# 先开着 workers.dev 作为备用入口；自定义域名可用后可以关掉
-workers_dev = true
+workers_dev = false
 
-# 公开执行仓库 + 对外地址；App ID/slug 创建 App 后填这里（都是公开信息）
+# 公开执行仓库 + App ID（都是公开信息）
 [vars]
 TARGET_REPO = "Sakana-1314/MisakaDispatcher"
-PUBLIC_BASE_URL = "https://dispatcher.797966.xyz"
 GITHUB_APP_ID = "6150708"
-GITHUB_APP_SLUG = "misakadispatcher"
 
 [observability]
 enabled = true
