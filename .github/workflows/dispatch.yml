@@ -1,0 +1,152 @@
+name: dispatch
+
+# 通用执行器：由 GitHub-Dispatcher Worker 通过 repository_dispatch 触发。
+# 本仓库不含任何业务逻辑；任务实现在被调用的私有仓库 .ci/tasks/<task>.sh 里。
+#
+# 需要的仓库 Secrets：
+#   REPO_MAP   {"<key>":"owner/private-repo"}                 路由 key → 私有仓库
+#   SOURCE_PAT 对私有仓库有 contents:read + commit statuses:write + issues:write 的 PAT
+#
+# 需要的仓库 Variables：无
+
+on:
+  repository_dispatch:
+    types: [dispatch]
+
+permissions: {}
+
+concurrency:
+  group: dispatch-${{ github.event.client_payload.key }}-${{ github.event.client_payload.task }}-${{ github.event.client_payload.sha }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ github.event.client_payload.key }} / ${{ github.event.client_payload.task }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: 解析目标仓库
+        id: resolve
+        env:
+          REPO_MAP: ${{ secrets.REPO_MAP }}
+          KEY: ${{ github.event.client_payload.key }}
+          TASK: ${{ github.event.client_payload.task }}
+          SHA: ${{ github.event.client_payload.sha }}
+        run: |
+          set -euo pipefail
+
+          # 只接受 Worker 校验过的形状，任何拼接都不进 shell
+          if [[ ! "$KEY" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
+            echo "::error::非法 key"; exit 1
+          fi
+          if [[ ! "$TASK" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]]; then
+            echo "::error::非法 task"; exit 1
+          fi
+          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::非法 sha"; exit 1
+          fi
+
+          REPO=$(printf '%s' "$REPO_MAP" | jq -r --arg k "$KEY" '.[$k] // empty')
+          if [[ ! "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::REPO_MAP 里没有 key=$KEY"; exit 1
+          fi
+
+          # 私有仓库身份在后续所有日志里都显示为 ***
+          echo "::add-mask::$REPO"
+
+          {
+            echo "repo=$REPO"
+            echo "task=$TASK"
+            echo "sha=$SHA"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: 签出私有仓库
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.repo }}
+          ref: ${{ steps.resolve.outputs.sha }}
+          token: ${{ secrets.SOURCE_PAT }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: 执行任务
+        id: task
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_PAT }}
+          CI_KEY: ${{ github.event.client_payload.key }}
+          CI_TASK: ${{ steps.resolve.outputs.task }}
+          CI_SHA: ${{ steps.resolve.outputs.sha }}
+          CI_EVENT: ${{ github.event.client_payload.event }}
+          CI_ACTION: ${{ github.event.client_payload.action }}
+          CI_PR: ${{ github.event.client_payload.pr }}
+          CI_BEFORE: ${{ github.event.client_payload.before }}
+          CI_REPO: ${{ steps.resolve.outputs.repo }}
+          CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          SCRIPT=".ci/tasks/${CI_TASK}.sh"
+          LOG=/tmp/task.log
+
+          if [[ ! -f "$SCRIPT" ]]; then
+            echo "私有仓库缺少任务脚本：$SCRIPT" > "$LOG"
+            echo "::error::缺少 $SCRIPT"
+            exit 1
+          fi
+
+          echo "开始执行任务：$CI_TASK"
+
+          set +e
+          # 任务输出一律落盘，不直接进公开日志
+          bash "$SCRIPT" > "$LOG" 2>&1
+          rc=$?
+          set -e
+
+          if [[ "$rc" -ne 0 ]]; then
+            echo "::error::任务失败（exit $rc），完整日志已回写到私有仓库"
+          else
+            echo "任务成功"
+          fi
+          exit "$rc"
+
+      - name: 回写状态与日志
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_PAT }}
+          REPO: ${{ steps.resolve.outputs.repo }}
+          SHA: ${{ steps.resolve.outputs.sha }}
+          TASK: ${{ steps.resolve.outputs.task }}
+          PR: ${{ github.event.client_payload.pr }}
+          OUTCOME: ${{ steps.task.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          if [[ -z "${REPO:-}" ]]; then
+            echo "目标仓库未解析，跳过回写"
+            exit 0
+          fi
+          echo "::add-mask::$REPO"
+
+          STATE=failure
+          [[ "$OUTCOME" == "success" ]] && STATE=success
+          DESC="dispatcher 任务 ${TASK}：${STATE}"
+
+          # 提交状态回到私有仓库，PR 检查里能看到
+          gh api "repos/$REPO/statuses/$SHA" \
+            -f state="$STATE" \
+            -f context="dispatcher/${TASK}" \
+            -f description="$DESC" \
+            -f target_url="$RUN_URL" >/dev/null || echo "::warning::提交状态写入失败"
+
+          # 失败时把日志回写到私有仓库（PR 评论或提交评论），公开日志里不留内容
+          if [[ "$STATE" == "failure" && -s /tmp/task.log ]]; then
+            BODY=$(head -c 60000 /tmp/task.log \
+              | jq -Rs --arg t "$DESC" --arg u "$RUN_URL" \
+                  '{body: ("### " + $t + "\n\n工作流：[" + $u + "](" + $u + ")\n\n```\n" + . + "\n```")}')
+            if [[ -n "${PR:-}" ]]; then
+              printf '%s' "$BODY" | gh api "repos/$REPO/issues/$PR/comments" --input - >/dev/null \
+                || echo "::warning::PR 评论写入失败"
+            else
+              printf '%s' "$BODY" | gh api "repos/$REPO/commits/$SHA/comments" --input - >/dev/null \
+                || echo "::warning::提交评论写入失败"
+            fi
+          fi

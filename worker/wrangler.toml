@@ -1,0 +1,16 @@
+name = "github-dispatcher"
+main = "src/index.ts"
+compatibility_date = "2026-12-10"
+workers_dev = false
+
+# 公开执行仓库：私有仓库的事件最终派发到这里执行
+[vars]
+TARGET_REPO = "Sakana-1314/GitHub-Dispatcher"
+
+[observability]
+enabled = true
+
+# 自定义域名（需要 797966.xyz 这个 zone 在同一个 Cloudflare 账号下）
+[[routes]]
+pattern = "dispatcher.github.797966.xyz"
+custom_domain = true
