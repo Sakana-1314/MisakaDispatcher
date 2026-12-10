@@ -2,7 +2,7 @@ node_modules/
 .wrangler/
 dist/
 .env
-*.log
-.dev.vars
+.env.production
 .dev.vars
 .dev.secrets.local
+*.log
