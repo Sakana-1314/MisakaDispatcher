@@ -198,6 +198,7 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
     const actions = events.pull_request_actions ?? ["opened", "synchronize", "reopened"];
     if (!actions.includes(String(data.action))) return json({ ignored: `action ${data.action}` });
     sha = String(data?.pull_request?.head?.sha ?? "");
+    before = String(data?.pull_request?.base?.sha ?? "") || undefined;
     base.action = String(data.action);
     base.pr = Number(data?.pull_request?.number ?? 0) || null;
     tasks = events.pull_request ?? [];

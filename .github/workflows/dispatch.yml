@@ -85,6 +85,42 @@ jobs:
         id: head
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: 注入任务变量
+        env:
+          TASK_SECRETS: ${{ secrets.TASK_SECRETS }}
+          KEY: ${{ github.event.client_payload.key || inputs.key }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${TASK_SECRETS:-}" ]]; then
+            echo "未配置 TASK_SECRETS，任务不会拿到项目级变量"
+            exit 0
+          fi
+          python3 - "$KEY" >> "$GITHUB_ENV" <<'PY'
+          import json, os, sys, uuid
+
+          key = sys.argv[1]
+          raw = os.environ.get("TASK_SECRETS", "") or "{}"
+          try:
+              data = json.loads(raw).get(key, {}) or {}
+          except Exception as exc:
+              print(f"::error::TASK_SECRETS 不是合法 JSON: {exc}", file=sys.stderr)
+              sys.exit(1)
+          if not isinstance(data, dict):
+              print("::error::TASK_SECRETS 里该 key 必须是对象", file=sys.stderr)
+              sys.exit(1)
+
+          for k, v in data.items():
+              if not str(k).isidentifier():
+                  continue
+              for line in str(v).splitlines():
+                  if line:
+                      print(f"::add-mask::{line}", file=sys.stderr)
+              delim = "EOF_" + uuid.uuid4().hex
+              print(f"{k}<<{delim}")
+              print(v)
+              print(delim)
+          PY
+
       - name: 执行任务
         id: task
         env:
