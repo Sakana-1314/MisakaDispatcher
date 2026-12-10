@@ -1,7 +1,8 @@
 name = "github-dispatcher"
 main = "src/index.ts"
 compatibility_date = "2026-12-10"
-workers_dev = false
+# 先开着 workers.dev 作为备用入口；自定义域名可用后可以关掉
+workers_dev = true
 
 # 公开执行仓库：私有仓库的事件最终派发到这里执行
 [vars]
@@ -18,4 +19,8 @@ crons = []
 # 自定义域名（需要 797966.xyz 这个 zone 在同一个 Cloudflare 账号下）
 [[routes]]
 pattern = "dispatcher.github.797966.xyz"
+custom_domain = true
+
+[[routes]]
+pattern = "dispatcher.797966.xyz"
 custom_domain = true

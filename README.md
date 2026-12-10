@@ -39,7 +39,11 @@ npx wrangler secret put ROUTES            # 路由表 JSON，见下
 npx wrangler deploy
 ```
 
-`wrangler.toml` 里已经绑定了自定义域名 `dispatcher.github.797966.xyz`（要求 `797966.xyz` 这个 zone 在同一个 Cloudflare 账号下）。首次部署后 DNS 会自动建好。
+`wrangler.toml` 里绑定了一个自定义域名 `dispatcher.github.797966.xyz`（要求 `797966.xyz` 这个 zone 在同一个 Cloudflare 账号下）。
+
+> **当前可用入口**：`https://dispatcher.797966.xyz`（一级子域，Universal SSL 已覆盖）。
+> `dispatcher.github.797966.xyz`（二级子域）需要独立证书，Cloudflare 侧仍在签发中；生效后可直接切换，
+> 也可以先看 `https://github-dispatcher.misaka-dev.workers.dev`（workers.dev 备用入口）。
 
 `TARGET_REPO` 是普通变量，在 `wrangler.toml` 的 `[vars]` 里改。
 
@@ -126,7 +130,7 @@ gh api "repos/$CI_REPO/statuses/$CI_SHA" \
 2. 在 `ROUTES` 里按仓库数字 ID 加一条，起一个 key，声明各事件要跑的任务
 3. 在 `REPO_MAP` 里把 key 映射到 `owner/repo`
 4. 私有仓库设置 webhook：
-   - Payload URL：`https://dispatcher.github.797966.xyz/webhook`
+   - Payload URL：`https://dispatcher.797966.xyz/webhook`
    - Content type：`application/json`
    - Secret：与 `WEBHOOK_SECRET` 一致
    - 事件：`push`、`pull_request`
