@@ -4,10 +4,8 @@ name: dispatch
 # 本仓库不含任何业务逻辑；任务实现在被调用的私有仓库 .ci/tasks/<task>.sh 里。
 #
 # 需要的仓库 Secrets：
-#   REPO_MAP   {"<key>":"owner/private-repo"}                 路由 key → 私有仓库
+#   REPO_MAP   {"<key>":"owner/private-repo"} 或 {"<key>":{"repo":"owner/private-repo"}}
 #   SOURCE_PAT 对私有仓库有 contents:read + commit statuses:write + issues:write 的 PAT
-#
-# 需要的仓库 Variables：无
 
 on:
   repository_dispatch:
@@ -42,11 +40,13 @@ jobs:
           if [[ ! "$TASK" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]]; then
             echo "::error::非法 task"; exit 1
           fi
-          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+          if [[ -n "$SHA" && ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::非法 sha"; exit 1
           fi
 
-          REPO=$(printf '%s' "$REPO_MAP" | jq -r --arg k "$KEY" '.[$k] // empty')
+          # REPO_MAP 的值可以是 "owner/repo"，也可以是 {"repo":"owner/repo"}
+          REPO=$(printf '%s' "$REPO_MAP" | jq -r --arg k "$KEY" '
+            (.[$k] // empty) | if type == "object" then .repo else . end // empty')
           if [[ ! "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
             echo "::error::REPO_MAP 里没有 key=$KEY"; exit 1
           fi
@@ -60,7 +60,10 @@ jobs:
             echo "sha=$SHA"
           } >> "$GITHUB_OUTPUT"
 
-      - name: 签出私有仓库
+      # 定时任务没有 sha，走默认分支
+      - name: 签出私有仓库（指定提交）
+        id: checkout_sha
+        if: steps.resolve.outputs.sha != ''
         uses: actions/checkout@v4
         with:
           repository: ${{ steps.resolve.outputs.repo }}
@@ -69,13 +72,27 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
+      - name: 签出私有仓库（默认分支）
+        id: checkout_head
+        if: steps.resolve.outputs.sha == ''
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.resolve.outputs.repo }}
+          token: ${{ secrets.SOURCE_PAT }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: 记录实际提交
+        id: head
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: 执行任务
         id: task
         env:
           GH_TOKEN: ${{ secrets.SOURCE_PAT }}
           CI_KEY: ${{ github.event.client_payload.key }}
           CI_TASK: ${{ steps.resolve.outputs.task }}
-          CI_SHA: ${{ steps.resolve.outputs.sha }}
+          CI_SHA: ${{ steps.head.outputs.sha }}
           CI_EVENT: ${{ github.event.client_payload.event }}
           CI_ACTION: ${{ github.event.client_payload.action }}
           CI_PR: ${{ github.event.client_payload.pr }}
@@ -113,15 +130,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SOURCE_PAT }}
           REPO: ${{ steps.resolve.outputs.repo }}
-          SHA: ${{ steps.resolve.outputs.sha }}
+          SHA: ${{ steps.head.outputs.sha }}
           TASK: ${{ steps.resolve.outputs.task }}
           PR: ${{ github.event.client_payload.pr }}
           OUTCOME: ${{ steps.task.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -uo pipefail
-          if [[ -z "${REPO:-}" ]]; then
-            echo "目标仓库未解析，跳过回写"
+          if [[ -z "${REPO:-}" || -z "${SHA:-}" ]]; then
+            echo "目标仓库或提交未解析，跳过回写"
             exit 0
           fi
           echo "::add-mask::$REPO"
@@ -131,11 +148,13 @@ jobs:
           DESC="dispatcher 任务 ${TASK}：${STATE}"
 
           # 提交状态回到私有仓库，PR 检查里能看到
-          gh api "repos/$REPO/statuses/$SHA" \
-            -f state="$STATE" \
-            -f context="dispatcher/${TASK}" \
-            -f description="$DESC" \
-            -f target_url="$RUN_URL" >/dev/null || echo "::warning::提交状态写入失败"
+          if ! gh api "repos/$REPO/statuses/$SHA" \
+              -f state="$STATE" \
+              -f context="dispatcher/${TASK}" \
+              -f description="$DESC" \
+              -f target_url="$RUN_URL" >/dev/null; then
+            echo "::warning::提交状态写入失败"
+          fi
 
           # 失败时把日志回写到私有仓库（PR 评论或提交评论），公开日志里不留内容
           if [[ "$STATE" == "failure" && -s /tmp/task.log ]]; then

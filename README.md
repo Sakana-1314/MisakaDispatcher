@@ -66,6 +66,21 @@ npx wrangler deploy
 - 仓库 ID 可以从 webhook 的 `ping` 投递里看到，或 `gh api repos/owner/repo --jq .id`
 - `allow` 可选的收窄白名单；`events` 缺省表示该事件不触发
 
+## 定时任务（可选）
+
+Worker 支持 Cloudflare Cron Trigger，用来接替原来 `schedule:` 触发的 CI：
+
+1. `wrangler.toml` 的 `[triggers] crons` 里声明表达式
+2. `CRON_ROUTES`（secret）里把表达式映射到 key + task：
+
+```json
+[
+  { "cron": "0 22 * * *", "key": "demo", "task": "cleanup" }
+]
+```
+
+定时任务不带提交 SHA，执行器会 checkout 私有仓库的默认分支，并把状态写到该分支 HEAD 上。
+
 ## 公开仓库需要的 Secrets
 
 | Secret | 用途 |

@@ -21,6 +21,8 @@ export interface Env {
   API_TOKEN: string;
   /** 路由表 JSON（wrangler secret），形如 {"<repoId>":{"key":"demo","events":{...}}} */
   ROUTES: string;
+  /** 定时任务 JSON 数组（wrangler secret）：[{"cron":"0 22 * * *","key":"demo","task":"cleanup"}] */
+  CRON_ROUTES?: string;
 }
 
 interface RouteEvents {
@@ -47,6 +49,12 @@ interface ClientPayload {
   event: string;
   action?: string | null;
   pr?: number | null;
+}
+
+interface CronRoute {
+  cron: string;
+  key: string;
+  task: string;
 }
 
 const JSON_HEADERS = {
@@ -79,7 +87,40 @@ export default {
 
     return json({ error: "not found" }, 404);
   },
+
+  /** Cloudflare Cron Trigger：按 CRON_ROUTES 把定时任务派发出去 */
+  async scheduled(controller: any, env: Env, ctx: any): Promise<void> {
+    const cron = String(controller?.cron ?? "");
+    const tasks = loadCron(env).filter((r) => r.cron === cron);
+    if (tasks.length === 0) return;
+    const routes = loadRoutes(env);
+    if ("error" in routes) return;
+
+    const payloads: ClientPayload[] = [];
+    for (const t of tasks) {
+      const route = Object.values(routes.map).find((r) => r.key === t.key);
+      if (!route) continue;
+      if (!allowTasks(route, [t.task]).includes(t.task)) continue;
+      payloads.push({ key: t.key, task: t.task, sha: "", event: "schedule", action: null, pr: null });
+    }
+    if (payloads.length === 0) return;
+
+    // waitUntil 保证派发在响应结束前完成
+    ctx.waitUntil(dispatchAll(env, payloads));
+  },
 };
+
+function loadCron(env: Env): CronRoute[] {
+  try {
+    const parsed = JSON.parse(env.CRON_ROUTES ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (r: any) => typeof r?.cron === "string" && KEY_RE.test(String(r?.key)) && TASK_RE.test(String(r?.task)),
+    );
+  } catch {
+    return [];
+  }
+}
 
 /* ------------------------------- webhook -------------------------------- */
 

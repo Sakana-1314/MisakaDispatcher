@@ -10,6 +10,11 @@ TARGET_REPO = "Sakana-1314/GitHub-Dispatcher"
 [observability]
 enabled = true
 
+# 定时任务：这里的 cron 表达式必须出现在 CRON_ROUTES（secret）里才会派发
+# 例：crons = ["0 22 * * *", "30 22 * * *"]
+[triggers]
+crons = []
+
 # 自定义域名（需要 797966.xyz 这个 zone 在同一个 Cloudflare 账号下）
 [[routes]]
 pattern = "dispatcher.github.797966.xyz"
