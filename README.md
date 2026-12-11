@@ -17,7 +17,13 @@
 - Worker 用 GitHub App 私钥签 9 分钟 JWT，换 1 小时安装令牌（内存缓存，无状态、不用 KV/D1）
 - 路由表按**仓库数字 ID** 索引，Worker 不存私有仓库名；派发负载只有 `key / task / sha / event / action / pr`
 - 执行器把任务 stdout 重定向到文件，公开日志只留「开始/成功」；失败时把日志作为评论写回私有仓库
-- 私有仓库任务约定：`.github/tasks/<task>.sh`，退出码 0 为成功；注入 `CI_KEY / CI_TASK / CI_SHA / CI_EVENT / CI_ACTION / CI_PR / CI_BEFORE / CI_REPO / CI_RUN_URL / GH_TOKEN`
+- 私有仓库任务约定：`.github/tasks/<task>.sh`，退出码 0 为成功；注入 `CI_KEY / CI_TASK / CI_SHA / CI_EVENT / CI_ACTION / CI_PR / CI_BEFORE / CI_REPO / CI_RUN_URL / GH_TOKEN / PACKAGES_TOKEN`
+
+## 代码包 Release
+
+私有仓库的代码包任务（如 `upload-miniprogram`）会把加密 ZIP 发到**本仓库的 Release**：
+执行器用同一个 App 的执行仓库安装令牌（`PACKAGES_TOKEN`，contents: write）创建/清理 `mp-*` Release；
+上传节点按公开网页地址匿名下载。业务代码仍留在私有仓库，本仓库只承载加密产物。
 
 ## 部署
 

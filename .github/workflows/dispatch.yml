@@ -3,6 +3,8 @@ name: dispatch
 # 通用执行器：由 MisakaDispatcher Worker 通过 repository_dispatch 触发，或手动 workflow_dispatch。
 # 本仓库不含业务逻辑；任务实现在私有仓库 .github/tasks/<task>.sh。
 #
+# 代码包 Release 发到本仓库（公开）：任务脚本用 PACKAGES_TOKEN 写 Release，上传节点匿名下载。
+#
 # 需要的仓库 Secrets：REPO_MAP、APP_PRIVATE_KEY；项目变量放在同名 environment 里
 # 需要的仓库 Variables：APP_ID
 
@@ -74,6 +76,17 @@ jobs:
           owner: ${{ steps.resolve.outputs.owner }}
           repositories: ${{ steps.resolve.outputs.name }}
 
+      # 代码包 Release 发到本公开执行仓库：用同一个 App 的执行仓库安装令牌（contents: write）；
+      # 私有仓库的 GH_TOKEN 仍然只读写私有仓库。
+      - name: 获取代码包仓库令牌
+        id: packages
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
       - name: 签出私有仓库
         uses: actions/checkout@v4
         with:
@@ -91,6 +104,7 @@ jobs:
         id: task
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          PACKAGES_TOKEN: ${{ steps.packages.outputs.token }}
           # 项目级变量：由 job 的 environment 提供，未定义时为空
           TENCENT_REGISTRY_USERNAME: ${{ secrets.TENCENT_REGISTRY_USERNAME }}
           TENCENT_REGISTRY_PASSWORD: ${{ secrets.TENCENT_REGISTRY_PASSWORD }}
