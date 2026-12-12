@@ -40,6 +40,7 @@ jobs:
       - name: 解析目标仓库
         id: resolve
         env:
+          REPO_VAR: ${{ vars.REPO }}
           REPO_MAP: ${{ secrets.REPO_MAP }}
           KEY: ${{ github.event.client_payload.key || inputs.key }}
           TASK: ${{ github.event.client_payload.task || inputs.task }}
@@ -51,10 +52,16 @@ jobs:
           if [[ ! "$TASK" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]]; then echo "::error::非法 task"; exit 1; fi
           if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::非法 sha"; exit 1; fi
 
-          REPO=$(printf '%s' "$REPO_MAP" | jq -r --arg k "$KEY" '
-            (.[$k] // empty) | if type == "object" then .repo else . end // empty')
+          # 优先用环境级变量 REPO（新增项目推荐）；没有时回退到 REPO_MAP secret。
+          REPO="${REPO_VAR:-}"
+          if [[ -z "$REPO" ]]; then
+            MAP="${REPO_MAP:-}"
+            [[ -n "$MAP" ]] || MAP='{}'
+            REPO=$(printf '%s' "$MAP" | jq -r --arg k "$KEY" '
+              (.[$k] // empty) | if type == "object" then .repo else . end // empty')
+          fi
           if [[ ! "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-            echo "::error::REPO_MAP 里没有 key=$KEY"; exit 1
+            echo "::error::environment 变量 REPO 与 REPO_MAP 里都没有 key=$KEY"; exit 1
           fi
 
           echo "::add-mask::$REPO"
@@ -100,6 +107,19 @@ jobs:
         id: head
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # 依赖缓存：Go 模块/构建缓存与 npm 缓存，按环境 key 与锁文件区分。
+      # 私有仓库的 lock 文件参与 hash；没有匹配文件时 key 仍稳定，命中内容寻址缓存无副作用。
+      - name: 缓存依赖
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: deps-${{ steps.resolve.outputs.key }}-${{ hashFiles('**/go.sum', '**/package-lock.json') }}
+          restore-keys: |
+            deps-${{ steps.resolve.outputs.key }}-
+
       - name: 执行任务
         id: task
         env:
@@ -108,6 +128,7 @@ jobs:
           # 项目级变量：由 job 的 environment 提供，未定义时为空
           TENCENT_REGISTRY_USERNAME: ${{ secrets.TENCENT_REGISTRY_USERNAME }}
           TENCENT_REGISTRY_PASSWORD: ${{ secrets.TENCENT_REGISTRY_PASSWORD }}
+          TCR_IMAGE: ${{ secrets.TCR_IMAGE }}
           MINIPROGRAM_PRIVATE_KEY: ${{ secrets.MINIPROGRAM_PRIVATE_KEY }}
           ZIP_PASSWORD: ${{ secrets.ZIP_PASSWORD }}
           APIFOX_TOKEN: ${{ secrets.APIFOX_TOKEN }}

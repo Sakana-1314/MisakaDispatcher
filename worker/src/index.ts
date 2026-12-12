@@ -22,6 +22,8 @@ export interface Env {
   WEBHOOK_SECRET: string;
   /** 路由表 JSON：{"<仓库数字ID>":{"key":"demo","events":{...}}} */
   ROUTES: string;
+  /** 仓库内路由（公开变量）：与 ROUTES 合并，新增项目不必改 secret */
+  ROUTES_VAR?: string;
   /** 定时任务 JSON：[{"cron":"0 22 * * *","key":"demo","task":"cleanup"}] */
   CRON_ROUTES?: string;
 }
@@ -260,13 +262,38 @@ function allowTasks(route: Route, tasks: string[]): string[] {
 }
 
 function loadRoutes(env: Env): { map: Routes } | { error: string } {
-  try {
-    const parsed = JSON.parse(env.ROUTES ?? "{}");
-    if (!parsed || typeof parsed !== "object") return { error: "ROUTES 必须是对象" };
-    return { map: parsed as Routes };
-  } catch (err) {
-    return { error: `ROUTES 不是合法 JSON: ${String(err)}` };
+  const map: Routes = {};
+
+  if (env.ROUTES) {
+    let parsed: any;
+    try {
+      parsed = JSON.parse(env.ROUTES);
+    } catch (err) {
+      return { error: `ROUTES 不是合法 JSON: ${String(err)}` };
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { error: "ROUTES 必须是对象" };
+    }
+    Object.assign(map, parsed);
   }
+
+  // 仓库内变量只补充 ROUTES 里没有的仓库 ID，secret 优先，便于逐项目迁移。
+  if (env.ROUTES_VAR) {
+    try {
+      const extra = JSON.parse(env.ROUTES_VAR);
+      if (extra && typeof extra === "object" && !Array.isArray(extra)) {
+        for (const [repoId, route] of Object.entries(extra)) {
+          if (!(repoId in map)) map[repoId] = route as Route;
+        }
+      } else {
+        console.error("ROUTES_VAR 必须是对象");
+      }
+    } catch (err) {
+      console.error(`ROUTES_VAR 不是合法 JSON: ${String(err)}`);
+    }
+  }
+
+  return { map };
 }
 
 function loadCron(env: Env): CronRoute[] {
