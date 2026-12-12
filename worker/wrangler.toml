@@ -3,6 +3,9 @@ main = "src/index.ts"
 compatibility_date = "2026-12-10"
 workers_dev = false
 
+# Workers Builds 的 PR 预览构建执行 `npx wrangler preview`，该命令要求 previews 块存在（可为空）
+previews = { }
+
 # 公开执行仓库 + App ID（都是公开信息）
 [vars]
 TARGET_REPO = "Sakana-1314/Misaka-Dispatcher"
