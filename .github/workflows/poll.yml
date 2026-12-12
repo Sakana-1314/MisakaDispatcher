@@ -6,6 +6,9 @@ name: 轮询补发
 on:
   schedule:
     - cron: "*/5 * * * *"
+  # 外部定时器（服务器 cron）用 App token 发这个事件，不依赖 GitHub schedule 的延迟
+  repository_dispatch:
+    types: [poll]
   workflow_dispatch:
 
 permissions:
