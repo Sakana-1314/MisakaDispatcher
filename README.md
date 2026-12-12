@@ -42,16 +42,15 @@
 
 ### 2. Worker
 
-`worker/wrangler.toml` 的 `[vars]` 填 `TARGET_REPO`、`GITHUB_APP_ID`；secrets 只有三项：
+`worker/wrangler.toml` 的 `[vars]` 填 `TARGET_REPO`、`GITHUB_APP_ID`；secret 只有两项：
 
 ```bash
 cd worker
 npx wrangler secret put APP_PRIVATE_KEY   # 单行 base64 的私钥
 npx wrangler secret put WEBHOOK_SECRET    # 与 App 的 webhook secret 一致
-npx wrangler secret put ROUTES            # 路由表 JSON
 ```
 
-路由表（按仓库数字 ID，`gh api repos/owner/repo --jq .id`）：
+路由表放 `[vars]` 的 `ROUTES_VAR`（公开变量，按仓库数字 ID，`gh api repos/owner/repo --jq .id`）；旧的 `ROUTES` secret 仍会合并，secret 优先，便于逐项目迁移：
 
 ```json
 {
@@ -59,6 +58,7 @@ npx wrangler secret put ROUTES            # 路由表 JSON
     "key": "demo",
     "events": {
       "push": ["test"],
+      "push_branches": ["main"],
       "pull_request": ["pr-test"],
       "pull_request_actions": ["opened", "synchronize", "reopened"]
     }
@@ -80,7 +80,9 @@ npx wrangler secret put ROUTES            # 路由表 JSON
 
 | 变量名 | 用途 |
 | --- | --- |
+| `REPO`（Variable） | 私有仓库 `owner/name`，优先于 `REPO_MAP` |
 | `TENCENT_REGISTRY_USERNAME` / `TENCENT_REGISTRY_PASSWORD` | 镜像仓库登录 |
+| `TCR_IMAGE` | 镜像地址（不含标签），供镜像任务使用 |
 | `MINIPROGRAM_PRIVATE_KEY` | 小程序上传密钥 |
 | `ZIP_PASSWORD` | 代码包加密口令 |
 | `APIFOX_TOKEN` | Apifox 同步令牌 |
@@ -89,7 +91,7 @@ npx wrangler secret put ROUTES            # 路由表 JSON
 | `BASE_URL` | 站点基地址 |
 | `SSH_HOST` / `SSH_PORT` / `SSH_USER` / `SSH_PRIVATE_KEY` | 部署目标机 |
 
-新增项目 = 建一个同名 environment + 在 `REPO_MAP`、`ROUTES` 里加一条；新增变量 = 在对应 environment 里加，再到工作流的 `env:` 列表里加一行。
+新增项目 = 建一个同名 environment（变量 `REPO`）+ 在 `ROUTES_VAR` 里加一条；私有仓库名不再需要写进 `REPO_MAP`。新增变量 = 在对应 environment 里加，再到工作流的 `env:` 列表里加一行。
 
 定时任务用 `[triggers] crons` 加 `CRON_ROUTES`（`[{"cron":"0 22 * * *","key":"demo","task":"cleanup"}]`），定时任务 checkout 默认分支。
 

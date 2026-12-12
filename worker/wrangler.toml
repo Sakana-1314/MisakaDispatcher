@@ -10,6 +10,9 @@ previews = { }
 [vars]
 TARGET_REPO = "Sakana-1314/Misaka-Dispatcher"
 GITHUB_APP_ID = "6150708"
+# 仓库内路由（公开变量）：与 ROUTES secret 合并，ROUTES 优先；新增项目只改这里，
+# 不涉及任何密钥。键为仓库数字 ID，值里的 key 只用于选择 environment 与状态名。
+ROUTES_VAR = '{"1482049114":{"key":"ipip-quiz","events":{"push":["push-image"],"push_branches":["v2"],"pull_request":["pr-residue","pr-backend","pr-frontend"],"pull_request_actions":["opened","synchronize","reopened"]}}}'
 
 [observability]
 enabled = true
