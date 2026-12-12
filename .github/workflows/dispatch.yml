@@ -128,7 +128,8 @@ jobs:
           # 项目级变量：由 job 的 environment 提供，未定义时为空
           TENCENT_REGISTRY_USERNAME: ${{ secrets.TENCENT_REGISTRY_USERNAME }}
           TENCENT_REGISTRY_PASSWORD: ${{ secrets.TENCENT_REGISTRY_PASSWORD }}
-          TCR_IMAGE: ${{ secrets.TCR_IMAGE }}
+          # 镜像地址不是凭证，放 environment 变量；未配置的项目为空。
+          TCR_IMAGE: ${{ vars.TCR_IMAGE }}
           MINIPROGRAM_PRIVATE_KEY: ${{ secrets.MINIPROGRAM_PRIVATE_KEY }}
           ZIP_PASSWORD: ${{ secrets.ZIP_PASSWORD }}
           APIFOX_TOKEN: ${{ secrets.APIFOX_TOKEN }}
