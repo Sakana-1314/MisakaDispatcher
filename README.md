@@ -15,7 +15,7 @@
 
 - GitHub 不允许公开仓库调用私有仓库的 reusable workflow，所以公开侧只能 checkout 私有仓库再跑脚本
 - Worker 用 GitHub App 私钥签 9 分钟 JWT，换 1 小时安装令牌（内存缓存，无状态、不用 KV/D1）
-- 路由表按**仓库数字 ID** 索引，Worker 不存私有仓库名；派发负载只有 `key / task / sha / event / action / pr`
+- 路由表按**仓库数字 ID** 索引，Worker 不存私有仓库名；派发负载带 `key / task / sha / repo / event / action / pr`，`repo` 取自 webhook 事件，执行器收到后立即 mask，不落任何配置
 - 执行器把任务 stdout 重定向到文件，公开日志只留「开始/成功」；失败时把日志作为评论写回私有仓库
 - 私有仓库任务约定：`.github/tasks/<task>.sh`，退出码 0 为成功；注入 `CI_KEY / CI_TASK / CI_SHA / CI_EVENT / CI_ACTION / CI_PR / CI_BEFORE / CI_REPO / CI_RUN_URL / GH_TOKEN / PACKAGES_TOKEN`
 
@@ -76,17 +76,15 @@ npx wrangler secret put WEBHOOK_SECRET    # 与 App 的 webhook secret 一致
 | --- | --- | --- |
 | `APP_ID` | Variable | GitHub App ID |
 | `APP_PRIVATE_KEY` | Secret | App 私钥（原始 PEM） |
-| `REPO_MAP` | Secret | `{"<key>":"owner/private-repo"}`（兼容旧项目；新项目用环境变量 `REPO`） |
+| `REPO_MAP` | Secret | `{"<key>":"owner/private-repo"}`，仅手动派发兜底；webhook 事件由负载自带仓库名 |
 | `TENCENT_REGISTRY_USERNAME` / `TENCENT_REGISTRY_PASSWORD` | Secret | 腾讯云镜像仓库共享凭据，所有项目复用；环境级同名 secret 可覆盖 |
 
-判断标准：密码、私钥、令牌放 Secret；仓库名、App ID、镜像地址等非凭证配置放 Variable。
+判断标准：密码、私钥、令牌放 Secret；App ID、站点地址、镜像地址等非凭证配置放 Variable；仓库名不落盘，随 webhook 事件传递。
 
 项目级配置放在**同名 environment** 里（Settings → Environments，如 `misaka` / `cicada` / `equipment`），只放本项目的东西：
 
 | 变量名 | 类型 | 用途 |
 | --- | --- | --- |
-| `REPO` | Variable | 私有仓库 `owner/name`，优先于 `REPO_MAP` |
-| `TCR_IMAGE` | Variable | 镜像地址（不含标签），供镜像任务使用 |
 | `MINIPROGRAM_PRIVATE_KEY` | Secret | 小程序上传密钥 |
 | `ZIP_PASSWORD` | Secret | 代码包加密口令 |
 | `APIFOX_TOKEN` | Secret | Apifox 同步令牌 |
@@ -96,7 +94,9 @@ npx wrangler secret put WEBHOOK_SECRET    # 与 App 的 webhook secret 一致
 | `SSH_HOST` / `SSH_PORT` / `SSH_USER` | Variable | 部署目标机 |
 | `SSH_PRIVATE_KEY` | Secret | 部署私钥 |
 
-新增项目 = 建一个同名 environment（变量 `REPO`）+ 在 `ROUTES_VAR` 里加一条；私有仓库名不再需要写进 `REPO_MAP`。新增变量 = 在对应 environment 里加，再到工作流的 `env:` 列表里加一行。
+镜像地址这类项目配置直接写在私有仓库的 `.github/tasks/<task>.sh` 里，由私有仓库自己维护，执行仓库不存。
+
+新增项目 = 建一个同名 environment（只放项目密钥；没有可留空）+ 在 `ROUTES_VAR` 里加一条；私有仓库名由 webhook 负载带入，不需要写进 `REPO_MAP`。新增变量 = 在对应 environment 里加，再到工作流的 `env:` 列表里加一行。
 
 定时任务用 `[triggers] crons` 加 `CRON_ROUTES`（`[{"cron":"0 22 * * *","key":"demo","task":"cleanup"}]`），定时任务 checkout 默认分支。
 

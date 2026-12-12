@@ -47,6 +47,8 @@ interface ClientPayload {
   task: string;
   sha: string;
   before?: string;
+  /** 私有仓库全名，来自 webhook 的 repository.full_name；执行器日志里会 mask */
+  repo?: string;
   event: string;
   action?: string | null;
   pr?: number | null;
@@ -186,7 +188,13 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
   if (!route) return json({ ignored: "unregistered repository" });
 
   const events = route.events ?? {};
-  const base: Omit<ClientPayload, "task" | "sha"> = { key: route.key, event, action: null, pr: null };
+  const base: Omit<ClientPayload, "task" | "sha"> = {
+    key: route.key,
+    repo: String(data?.repository?.full_name ?? "") || undefined,
+    event,
+    action: null,
+    pr: null,
+  };
   let tasks: string[] = [];
   let sha = "";
   let before: string | undefined;

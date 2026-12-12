@@ -22,6 +22,9 @@ on:
       sha:
         description: 40 位提交 SHA
         required: true
+      repo:
+        description: 私有仓库 owner/name（可空，空时回退 REPO_MAP）
+        required: false
 
 permissions: {}
 
@@ -40,7 +43,7 @@ jobs:
       - name: 解析目标仓库
         id: resolve
         env:
-          REPO_VAR: ${{ vars.REPO }}
+          REPO_PAYLOAD: ${{ github.event.client_payload.repo || inputs.repo }}
           REPO_MAP: ${{ secrets.REPO_MAP }}
           KEY: ${{ github.event.client_payload.key || inputs.key }}
           TASK: ${{ github.event.client_payload.task || inputs.task }}
@@ -52,8 +55,9 @@ jobs:
           if [[ ! "$TASK" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]]; then echo "::error::非法 task"; exit 1; fi
           if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::非法 sha"; exit 1; fi
 
-          # 优先用环境级变量 REPO（新增项目推荐）；没有时回退到 REPO_MAP secret。
-          REPO="${REPO_VAR:-}"
+          # 仓库名由私有仓库的 webhook 负载带入，不在执行仓库里存；手动派发可传 repo，
+          # 再回退到 REPO_MAP（兼容旧的手动使用）。
+          REPO="${REPO_PAYLOAD:-}"
           if [[ -z "$REPO" ]]; then
             MAP="${REPO_MAP:-}"
             [[ -n "$MAP" ]] || MAP='{}'
@@ -61,7 +65,7 @@ jobs:
               (.[$k] // empty) | if type == "object" then .repo else . end // empty')
           fi
           if [[ ! "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-            echo "::error::environment 变量 REPO 与 REPO_MAP 里都没有 key=$KEY"; exit 1
+            echo "::error::缺少目标仓库：webhook 负载没有 repo，manual 输入与 REPO_MAP 里也没有 key=$KEY"; exit 1
           fi
 
           echo "::add-mask::$REPO"
@@ -130,8 +134,6 @@ jobs:
           # 项目级变量：由 job 的 environment 提供，未定义时为空
           TENCENT_REGISTRY_USERNAME: ${{ secrets.TENCENT_REGISTRY_USERNAME }}
           TENCENT_REGISTRY_PASSWORD: ${{ secrets.TENCENT_REGISTRY_PASSWORD }}
-          # 镜像地址不是凭证，放 environment 变量；未配置的项目为空。
-          TCR_IMAGE: ${{ vars.TCR_IMAGE }}
           MINIPROGRAM_PRIVATE_KEY: ${{ secrets.MINIPROGRAM_PRIVATE_KEY }}
           ZIP_PASSWORD: ${{ secrets.ZIP_PASSWORD }}
           APIFOX_TOKEN: ${{ secrets.APIFOX_TOKEN }}
