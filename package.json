@@ -1,0 +1,11 @@
+{
+  "name": "misaka-dispatcher",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "scripts": {
+    "build": "echo \"dispatcher worker 无需构建\""
+  }
+}
