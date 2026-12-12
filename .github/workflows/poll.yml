@@ -1,0 +1,41 @@
+name: 轮询补发
+
+# Worker 不可用或尚未部署时的兜底：每 5 分钟检查 ROUTES_VAR 里 poll=true 的项目，
+# 对没有 dispatcher 状态的任务用 repository_dispatch 补发。可用仓库变量
+# POLL_ENABLED=false 关闭（Worker 恢复后）。
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: poll
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    if: ${{ vars.POLL_ENABLED != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: 检出路由配置
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 获取 App 安装令牌
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: 检查并补发
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TARGET_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/poll.py

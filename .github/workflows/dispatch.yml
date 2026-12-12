@@ -112,6 +112,26 @@ jobs:
         id: head
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # 先写 pending：轮询兜底据此判断任务已派发，避免重复补发；结束时会被 success/failure 覆盖。
+      - name: 标记运行中
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ steps.resolve.outputs.repo }}
+          SHA: ${{ steps.head.outputs.sha }}
+          TASK: ${{ steps.resolve.outputs.task }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          if [[ -z "${REPO:-}" || -z "${SHA:-}" ]]; then exit 0; fi
+          echo "::add-mask::$REPO"
+          if ! gh api "repos/$REPO/statuses/$SHA" \
+              -f state=pending \
+              -f context="dispatcher/${TASK}" \
+              -f description="dispatcher 任务 ${TASK}：running" \
+              -f target_url="$RUN_URL" >/dev/null; then
+            echo "::warning::无法写入 pending 状态"
+          fi
+
       # 依赖缓存：Go 模块/构建缓存与 npm 缓存，按环境 key 与锁文件区分。
       # 私有仓库的 lock 文件参与 hash；没有匹配文件时 key 仍稳定，命中内容寻址缓存无副作用。
       - name: 缓存依赖
