@@ -67,6 +67,7 @@ jobs:
           echo "::add-mask::$REPO"
 
           {
+            echo "key=$KEY"
             echo "repo=$REPO"
             echo "owner=${REPO%%/*}"
             echo "name=${REPO##*/}"
@@ -116,7 +117,8 @@ jobs:
             ~/.npm
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: deps-${{ steps.resolve.outputs.key }}-${{ hashFiles('**/go.sum', '**/package-lock.json') }}
+          # 同一提交下并行任务各存一份缓存，避免相互抢占保存；恢复时按 key 前缀复用。
+          key: deps-${{ steps.resolve.outputs.key }}-${{ steps.resolve.outputs.task }}-${{ hashFiles('**/go.sum', '**/package-lock.json') }}
           restore-keys: |
             deps-${{ steps.resolve.outputs.key }}-
 
