@@ -1,11 +1,11 @@
-# MisakaDispatcher
+# Misaka-Dispatcher
 
 私有仓库的 CI 事件，派发到公开仓库的免费 runner 上执行；任务逻辑留在私有仓库。
 
 ## 原理
 
 ```
-私有仓库 webhook ──► Worker (dispatcher.797966.xyz) ──► 公开仓库 MisakaDispatcher
+私有仓库 webhook ──► Worker (dispatcher.797966.xyz) ──► 公开仓库 Misaka-Dispatcher
                        验签 + 路由 + 派发                    │
                                                             ├─ 解析 key → 私有仓库
                                                             ├─ checkout 私有仓库 @sha
@@ -66,7 +66,7 @@ npx wrangler secret put ROUTES            # 路由表 JSON
 }
 ```
 
-部署由 **Cloudflare Workers Builds** 负责：Dashboard → Workers & Pages → 该 Worker → 设置 → 构建 → 连接 Git 存储库，仓库 `Sakana-1314/MisakaDispatcher`、分支 `main`、部署命令 `cd worker && npx wrangler deploy`。push 即自动部署，GitHub 侧不存任何 Cloudflare 凭据。
+部署由 **Cloudflare Workers Builds** 负责：Dashboard → Workers & Pages → 该 Worker → 设置 → 构建 → 连接 Git 存储库，仓库 `Sakana-1314/Misaka-Dispatcher`、分支 `main`、部署命令 `cd worker && npx wrangler deploy`。push 即自动部署，GitHub 侧不存任何 Cloudflare 凭据。
 
 公开仓库需要的 Secrets / Variables：
 

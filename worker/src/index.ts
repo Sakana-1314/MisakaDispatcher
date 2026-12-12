@@ -1,5 +1,5 @@
 /**
- * MisakaDispatcher Worker
+ * Misaka-Dispatcher Worker
  *
  * 私有仓库 webhook → 公开执行仓库 repository_dispatch。
  *
@@ -12,7 +12,7 @@
  */
 
 export interface Env {
-  /** 公开执行仓库，如 owner/MisakaDispatcher */
+  /** 公开执行仓库，如 owner/Misaka-Dispatcher */
   TARGET_REPO: string;
   /** GitHub App ID */
   GITHUB_APP_ID: string;
