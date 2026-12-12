@@ -70,26 +70,31 @@ npx wrangler secret put WEBHOOK_SECRET    # 与 App 的 webhook secret 一致
 
 公开仓库需要的 Secrets / Variables：
 
+公开仓库的 Secrets / Variables（**共享配置**，所有项目复用）：
+
 | 名称 | 类型 | 内容 |
 | --- | --- | --- |
 | `APP_ID` | Variable | GitHub App ID |
 | `APP_PRIVATE_KEY` | Secret | App 私钥（原始 PEM） |
-| `REPO_MAP` | Secret | `{"<key>":"owner/private-repo"}` |
+| `REPO_MAP` | Secret | `{"<key>":"owner/private-repo"}`（兼容旧项目；新项目用环境变量 `REPO`） |
+| `TENCENT_REGISTRY_USERNAME` / `TENCENT_REGISTRY_PASSWORD` | Secret | 腾讯云镜像仓库共享凭据，所有项目复用；环境级同名 secret 可覆盖 |
 
-项目级变量放在**同名 environment** 里（Settings → Environments，如 `misaka` / `cicada` / `equipment`），执行器按 key 选 environment，任务步骤里以同名 secret 引用。每个项目单独维护、单独轮换，互不影响：
+判断标准：密码、私钥、令牌放 Secret；仓库名、App ID、镜像地址等非凭证配置放 Variable。
 
-| 变量名 | 用途 |
-| --- | --- |
-| `REPO`（Variable） | 私有仓库 `owner/name`，优先于 `REPO_MAP` |
-| `TENCENT_REGISTRY_USERNAME` / `TENCENT_REGISTRY_PASSWORD` | 镜像仓库登录 |
-| `TCR_IMAGE` | 镜像地址（不含标签），供镜像任务使用 |
-| `MINIPROGRAM_PRIVATE_KEY` | 小程序上传密钥 |
-| `ZIP_PASSWORD` | 代码包加密口令 |
-| `APIFOX_TOKEN` | Apifox 同步令牌 |
-| `CX_TEACHER` / `CX_STUDENT` | 学习通测试账号 |
-| `PUBLISH` | 发布脚本内容 |
-| `BASE_URL` | 站点基地址 |
-| `SSH_HOST` / `SSH_PORT` / `SSH_USER` / `SSH_PRIVATE_KEY` | 部署目标机 |
+项目级配置放在**同名 environment** 里（Settings → Environments，如 `misaka` / `cicada` / `equipment`），只放本项目的东西：
+
+| 变量名 | 类型 | 用途 |
+| --- | --- | --- |
+| `REPO` | Variable | 私有仓库 `owner/name`，优先于 `REPO_MAP` |
+| `TCR_IMAGE` | Variable | 镜像地址（不含标签），供镜像任务使用 |
+| `MINIPROGRAM_PRIVATE_KEY` | Secret | 小程序上传密钥 |
+| `ZIP_PASSWORD` | Secret | 代码包加密口令 |
+| `APIFOX_TOKEN` | Secret | Apifox 同步令牌 |
+| `CX_TEACHER` / `CX_STUDENT` | Secret | 学习通测试账号 |
+| `PUBLISH` | Secret | 发布脚本内容 |
+| `BASE_URL` | Variable | 站点基地址 |
+| `SSH_HOST` / `SSH_PORT` / `SSH_USER` | Variable | 部署目标机 |
+| `SSH_PRIVATE_KEY` | Secret | 部署私钥 |
 
 新增项目 = 建一个同名 environment（变量 `REPO`）+ 在 `ROUTES_VAR` 里加一条；私有仓库名不再需要写进 `REPO_MAP`。新增变量 = 在对应 environment 里加，再到工作流的 `env:` 列表里加一行。
 
