@@ -5,7 +5,7 @@ workers_dev = false
 
 # 公开执行仓库 + App ID（都是公开信息）
 [vars]
-TARGET_REPO = "Sakana-1314/MisakaDispatcher"
+TARGET_REPO = "Sakana-1314/Misaka-Dispatcher"
 GITHUB_APP_ID = "6150708"
 
 [observability]
