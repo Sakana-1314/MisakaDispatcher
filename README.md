@@ -107,3 +107,5 @@ npx wrangler secret put WEBHOOK_SECRET    # 与 App 的 webhook secret 一致
 ## 轮询兜底
 
 `poll.yml` 每 5 分钟检查 `ROUTES_VAR` 里带 `poll: true` 的项目：列出 open PR 与 `push_branches` 的 HEAD，若某个任务还没有 `dispatcher/<task>` 状态，就用 `repository_dispatch` 补发（仓库名取自 App 安装仓库列表并 mask）。Worker 不可用或尚未部署时也能让 CI 自动跑起来；已经写入状态（pending/success/failure）的任务不会重复补发。Worker 正常后可用仓库变量 `POLL_ENABLED=false` 关闭。
+
+GitHub 自带的 schedule 可能延迟或丢触发，实际用外部定时器兜底：服务器 cron 每 5 分钟用 App installation token 发 `repository_dispatch`（`event_type: poll`）触发同一个工作流。
