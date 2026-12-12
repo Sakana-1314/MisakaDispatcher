@@ -1,6 +1,6 @@
 name: dispatch
 
-# 通用执行器：由 MisakaDispatcher Worker 通过 repository_dispatch 触发，或手动 workflow_dispatch。
+# 通用执行器：由 Misaka-Dispatcher Worker 通过 repository_dispatch 触发，或手动 workflow_dispatch。
 # 本仓库不含业务逻辑；任务实现在私有仓库 .github/tasks/<task>.sh。
 #
 # 代码包 Release 发到本仓库（公开）：任务脚本用 PACKAGES_TOKEN 写 Release，上传节点匿名下载。
